@@ -6,10 +6,24 @@ import (
 	"gorm.io/gorm"
 )
 
+type AuthRequest struct {
+	Login    string `json:"login" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+type RegisterRequest struct {
+	Login    string `json:"login" binding:"required,min=3,max=64"`
+	Password string `json:"password" binding:"required,min=8"`
+}
+
+type LoginRequest struct {
+	AuthRequest
+}
+
 type User struct {
 	gorm.Model
 	ID           uint   `gorm:"primaryKey" json:"id"`
-	Username     string `gorm:"uniqueIndex;size:64;not null" json:"username"`
+	Login        string `gorm:"uniqueIndex;size:64;not null" json:"login"`
 	PasswordHash string `gorm:"size:255;not null" json:"-"`
 	Active       bool   `gorm:"not null;default:true" json:"active"`
 }

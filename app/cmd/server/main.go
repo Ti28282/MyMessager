@@ -7,34 +7,28 @@ import (
 
 	"github.com/Ti28282/diploma/app/internal/config"
 	handlers "github.com/Ti28282/diploma/app/internal/delivery/http"
-	"github.com/Ti28282/diploma/app/internal/models"
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 // Backend MicroService For Authorization user
 //
 
+type AuthHandler struct {
+	db *gorm.DB
+}
+
+func NewAuthHandler(db *gorm.DB) *AuthHandler {
+	return &AuthHandler{db: db}
+}
+
 func InfoApi(c *gin.Context) {
 	c.String(http.StatusOK, "test")
-
 }
 
 func main() {
-	// init config
-	cfg := config.DBConfig{
-		Host:     "127.0.0.1",
-		Port:     5433,
-		User:     "postgres",
-		Password: "root",
-		DBName:   "testdb",
-	}
-
-	dsn := config.BuildDsn(cfg)
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
-	db.AutoMigrate(&models.User{})
+	db, err := config.Connection()
 
 	if err != nil {
 		panic("failed to connect to database: " + err.Error())
