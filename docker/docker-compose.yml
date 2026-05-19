@@ -47,7 +47,7 @@ services:
       POSTGRES_DB: testdb
       CASSANDRA_HOSTS: cassandra
       CASSANDRA_KEYSPACE: messenger
-      CORS_ALLOWED_ORIGIN: http://localhost:3000
+      CORS_ALLOWED_ORIGIN: "*"
     ports:
       - "8080:8080"
     depends_on:
@@ -61,7 +61,7 @@ services:
       context: ..
       dockerfile: frontend/Dockerfile
       args:
-        VITE_API_URL: http://localhost:8080/v1
+        VITE_API_URL: /v1
     container_name: ahtam-frontend
     ports:
       - "3000:80"
