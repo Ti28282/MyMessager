@@ -271,6 +271,22 @@ button {
   box-shadow: 0 14px 30px rgba(91, 108, 255, 0.28);
 }
 
+.primary-action:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.form-error {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(251, 113, 133, 0.3);
+  border-radius: 12px;
+  background: rgba(251, 113, 133, 0.12);
+  color: #fecdd3;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 .auth-note {
   gap: 10px;
   margin-top: 20px;
@@ -595,6 +611,25 @@ button {
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 800;
+}
+
+.empty-chat {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  gap: 8px;
+  margin: auto 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty-chat strong {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.empty-chat span {
+  font-size: 0.9rem;
 }
 
 .message {

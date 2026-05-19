@@ -7,25 +7,9 @@ import (
 
 	"github.com/Ti28282/diploma/app/internal/config"
 	handlers "github.com/Ti28282/diploma/app/internal/delivery/http"
+	"github.com/Ti28282/diploma/app/internal/storage"
 	"github.com/gin-gonic/gin"
-	_ "github.com/lib/pq"
-	"gorm.io/gorm"
 )
-
-// Backend MicroService For Authorization user
-//
-
-type AuthHandler struct {
-	db *gorm.DB
-}
-
-func NewAuthHandler(db *gorm.DB) *AuthHandler {
-	return &AuthHandler{db: db}
-}
-
-func InfoApi(c *gin.Context) {
-	c.String(http.StatusOK, "test")
-}
 
 func main() {
 	db, err := config.Connection()
@@ -44,16 +28,16 @@ func main() {
 	sqlDB.SetConnMaxLifetime(time.Hour)
 
 	router := gin.Default()
+	router.Use(cors())
 
-	router.GET("/", InfoApi)
-
-	v1 := router.Group("v1")
-
-	{
-		v1.POST("/login", handlers.LoginHandler)
-		v1.POST("/register", handlers.RegisterHandler)
-
+	messageStore, err := storage.NewMessageStore()
+	if err != nil {
+		panic("failed to connect to cassandra: " + err.Error())
 	}
+	defer messageStore.Close()
+
+	handler := handlers.NewHandler(db, messageStore)
+	handler.RegisterRoutes(router)
 
 	tlsCertFile := os.Getenv("TLS_CERT_FILE")
 	tlsKeyFile := os.Getenv("TLS_KEY_FILE")
@@ -66,5 +50,23 @@ func main() {
 
 	if err := router.Run(":8080"); err != nil {
 		panic(err)
+	}
+}
+
+func cors() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Writer.Header().Set("Access-Control-Allow-Origin", os.Getenv("CORS_ALLOWED_ORIGIN"))
+		if os.Getenv("CORS_ALLOWED_ORIGIN") == "" {
+			c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
+		}
+		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-User-Login")
+		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+
+		if c.Request.Method == http.MethodOptions {
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+
+		c.Next()
 	}
 }

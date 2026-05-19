@@ -35,79 +35,19 @@ import './styles.css';
 
 const conversations = [
   {
-    id: 'team',
+    id: 'general',
     type: 'group',
-    title: 'Команда диплома',
-    subtitle: 'Групповой чат',
-    initials: 'КД',
+    title: 'Общий чат',
+    subtitle: 'Все пользователи',
+    initials: 'ОЧ',
     accent: '#4f46e5',
     online: true,
-    unread: 4,
-    time: '14:26',
-    typing: 'Амина печатает...',
-    members: ['Вы', 'Амина', 'Руслан', 'Илья'],
-    last: 'Фронт выглядит серьезно, можно показывать на защите.',
-    messages: [
-      { id: 1, from: 'Амина', role: 'Преподаватель', text: 'Не забудь показать архитектуру: React отдельно, Go отдельно, связь через REST и WebSocket.', time: '13:54', mine: false, status: 'read' },
-      { id: 2, from: 'Вы', text: 'Да, сделаю демо без backend, но с интерфейсом под будущие события.', time: '13:57', mine: true, status: 'read' },
-      { id: 3, from: 'Руслан', text: 'Можно добавить статусы online, поиск и список диалогов. Это сразу делает проект похожим на настоящий продукт.', time: '14:08', mine: false, status: 'read' },
-      { id: 4, from: 'Вы', text: 'Добавил еще панель безопасности, настройки уведомлений и быстрые действия.', time: '14:15', mine: true, status: 'sent' },
-      { id: 5, from: 'Илья', text: 'Фронт выглядит серьезно, можно показывать на защите.', time: '14:26', mine: false, status: 'read', attachment: 'Макет главного экрана.png' }
-    ]
-  },
-  {
-    id: 'amina',
-    type: 'private',
-    title: 'Амина Нуриева',
-    subtitle: 'на связи',
-    initials: 'АН',
-    accent: '#0ea5e9',
-    online: true,
-    unread: 1,
-    time: '13:42',
-    typing: '',
-    members: ['Вы', 'Амина'],
-    last: 'Покажи, как пользователь отправляет сообщение.',
-    messages: [
-      { id: 1, from: 'Амина', text: 'Главное, чтобы интерфейс не выглядел как учебный шаблон.', time: '13:38', mine: false, status: 'read' },
-      { id: 2, from: 'Вы', text: 'Сделаем с аккуратной навигацией и живыми состояниями.', time: '13:40', mine: true, status: 'read' },
-      { id: 3, from: 'Амина', text: 'Покажи, как пользователь отправляет сообщение.', time: '13:42', mine: false, status: 'read' }
-    ]
-  },
-  {
-    id: 'backend',
-    type: 'group',
-    title: 'Go backend',
-    subtitle: 'интеграция API',
-    initials: 'GO',
-    accent: '#10b981',
-    online: false,
     unread: 0,
-    time: '12:10',
+    time: '',
     typing: '',
-    members: ['Вы', 'Backend service'],
-    last: 'Позже заменим mockStore на реальные endpoints.',
-    messages: [
-      { id: 1, from: 'Backend service', text: 'Контракты можно держать простыми: /auth/login, /chats, /messages, /ws.', time: '12:03', mine: false, status: 'read' },
-      { id: 2, from: 'Вы', text: 'Позже заменим mockStore на реальные endpoints.', time: '12:10', mine: true, status: 'sent' }
-    ]
-  },
-  {
-    id: 'design',
-    type: 'private',
-    title: 'Лиза UX',
-    subtitle: 'была 8 мин назад',
-    initials: 'ЛХ',
-    accent: '#f97316',
-    online: false,
-    unread: 0,
-    time: '11:48',
-    typing: '',
-    members: ['Вы', 'Лиза'],
-    last: 'Сделала цветовую систему спокойнее и контрастнее.',
-    messages: [
-      { id: 1, from: 'Лиза', text: 'Сделала цветовую систему спокойнее и контрастнее.', time: '11:48', mine: false, status: 'read' }
-    ]
+    members: ['Все'],
+    last: 'Пока сообщений нет',
+    messages: []
   }
 ];
 
@@ -124,9 +64,52 @@ const navItems = [
   { label: 'Настройки', icon: Settings }
 ];
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/v1';
+
+async function apiRequest(path, options = {}) {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || 'API request failed');
+  }
+
+  return data;
+}
+
+function formatMessageTime(value) {
+  return new Intl.DateTimeFormat('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(new Date(value));
+}
+
+function toChatMessage(message, currentLogin) {
+  return {
+    id: message.id,
+    from: message.sender_login === currentLogin ? 'Вы' : message.sender_login,
+    text: message.text,
+    time: formatMessageTime(message.created_at),
+    mine: message.sender_login === currentLogin,
+    status: 'read'
+  };
+}
+
 function App() {
   const [view, setView] = React.useState('auth');
   const [authMode, setAuthMode] = React.useState('login');
+  const [login, setLogin] = React.useState('ahtam');
+  const [password, setPassword] = React.useState('messenger1');
+  const [authError, setAuthError] = React.useState('');
+  const [authLoading, setAuthLoading] = React.useState(false);
+  const [currentUser, setCurrentUser] = React.useState(null);
+  const [apiNotice, setApiNotice] = React.useState('PostgreSQL auth + Cassandra messages');
   const [activeId, setActiveId] = React.useState(conversations[0].id);
   const [query, setQuery] = React.useState('');
   const [draft, setDraft] = React.useState('');
@@ -135,6 +118,7 @@ function App() {
   const [sound, setSound] = React.useState(true);
   const [privacy, setPrivacy] = React.useState(true);
   const [mobileChatOpen, setMobileChatOpen] = React.useState(false);
+  const messageEndRef = React.useRef(null);
 
   const activeChat = allChats.find((chat) => chat.id === activeId) || allChats[0];
   const filteredChats = allChats.filter((chat) => {
@@ -142,10 +126,85 @@ function App() {
     return search.includes(query.toLowerCase());
   });
 
-  const sendMessage = (event) => {
+  React.useEffect(() => {
+    if (view !== 'messenger' || !currentUser) return;
+
+    let cancelled = false;
+    const loadMessages = () => {
+      apiRequest(`/conversations/${activeId}/messages`)
+        .then((data) => {
+          if (cancelled) return;
+
+          const messages = Array.isArray(data.messages) ? data.messages : [];
+
+          setAllChats((current) =>
+            current.map((chat) => {
+              if (chat.id !== activeId) return chat;
+
+              const serverMessages = messages.map((message) => toChatMessage(message, currentUser.login));
+              const pendingMessages = chat.messages.filter((message) => String(message.id).startsWith('local-'));
+              const visibleMessages = [...serverMessages, ...pendingMessages];
+
+              return {
+                ...chat,
+                last: visibleMessages.at(-1)?.text || 'Пока сообщений нет',
+                time: visibleMessages.at(-1)?.time || '',
+                messages: visibleMessages
+              };
+            })
+          );
+          setApiNotice(messages.length > 0 ? 'Сообщения загружены из Cassandra' : 'Общий чат пуст');
+        })
+        .catch(() => setApiNotice('Cassandra недоступна, показываю локальный чат'));
+    };
+
+    loadMessages();
+    const intervalId = window.setInterval(loadMessages, 2500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [activeId, currentUser, view]);
+
+  React.useEffect(() => {
+    messageEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [activeChat.messages.length]);
+
+  const submitAuth = async (event) => {
+    event.preventDefault();
+    setAuthError('');
+    setAuthLoading(true);
+
+    try {
+      const data = await apiRequest(authMode === 'login' ? '/login' : '/register', {
+        method: 'POST',
+        body: JSON.stringify({ login, password })
+      });
+      setCurrentUser(data.user);
+      setView('messenger');
+      setApiNotice('Backend подключен');
+    } catch (error) {
+      setAuthError(error.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const sendMessage = async (event) => {
     event.preventDefault();
     const text = draft.trim();
     if (!text) return;
+
+    const localId = `local-${Date.now()}`;
+    const localMessage = {
+      id: localId,
+      from: 'Вы',
+      text,
+      time: formatMessageTime(new Date()),
+      mine: true,
+      status: 'sent'
+    };
 
     setAllChats((current) =>
       current.map((chat) =>
@@ -157,23 +216,37 @@ function App() {
               unread: 0,
               messages: [
                 ...chat.messages,
-                {
-                  id: Date.now(),
-                  from: 'Вы',
-                  text,
-                  time: new Intl.DateTimeFormat('ru-RU', {
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  }).format(new Date()),
-                  mine: true,
-                  status: 'sent'
-                }
+                localMessage
               ]
             }
           : chat
       )
     );
     setDraft('');
+
+    try {
+      const savedMessage = await apiRequest(`/conversations/${activeId}/messages`, {
+        method: 'POST',
+        headers: {
+          'X-User-Login': currentUser?.login || login
+        },
+        body: JSON.stringify({ text })
+      });
+      const confirmedMessage = toChatMessage(savedMessage, currentUser?.login || login);
+      setAllChats((current) =>
+        current.map((chat) =>
+          chat.id === activeId
+            ? {
+                ...chat,
+                messages: chat.messages.map((message) => (message.id === localId ? confirmedMessage : message))
+              }
+            : chat
+        )
+      );
+      setApiNotice('Сообщение сохранено в Cassandra');
+    } catch {
+      setApiNotice('Не удалось сохранить сообщение в Cassandra');
+    }
   };
 
   if (view === 'auth') {
@@ -222,34 +295,26 @@ function App() {
 
           <form
             className="auth-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setView('messenger');
-            }}
+            onSubmit={submitAuth}
           >
-            {authMode === 'register' && (
-              <label>
-                Имя
-                <input type="text" placeholder="Ахтам" defaultValue="Ахтам" />
-              </label>
-            )}
             <label>
-              Email
-              <input type="email" placeholder="ahtam@example.com" defaultValue="ahtam@example.com" />
+              {authMode === 'register' ? 'Имя пользователя' : 'Логин'}
+              <input type="text" placeholder="ahtam" value={login} onChange={(event) => setLogin(event.target.value)} />
             </label>
             <label>
               Пароль
-              <input type="password" placeholder="••••••••" defaultValue="messenger" />
+              <input type="password" placeholder="••••••••" value={password} onChange={(event) => setPassword(event.target.value)} />
             </label>
-            <button className="primary-action" type="submit">
+            {authError && <p className="form-error">{authError}</p>}
+            <button className="primary-action" type="submit" disabled={authLoading}>
               <LogIn size={18} />
-              {authMode === 'login' ? 'Войти в мессенджер' : 'Зарегистрироваться'}
+              {authLoading ? 'Подключаюсь...' : authMode === 'login' ? 'Войти в мессенджер' : 'Зарегистрироваться'}
             </button>
           </form>
 
           <div className="auth-note">
             <ShieldCheck size={18} />
-            <span>Демо без backend: данные хранятся в состоянии React.</span>
+            <span>Go API: PostgreSQL для аккаунтов, Cassandra для сообщений.</span>
           </div>
         </section>
       </main>
@@ -293,9 +358,9 @@ function App() {
         <div className="status-strip">
           <div>
             <Sparkles size={18} />
-            <span>WebSocket ready</span>
+            <span>{apiNotice}</span>
           </div>
-          <strong>24ms</strong>
+          <strong>{currentUser?.login || 'guest'}</strong>
         </div>
 
         <div className="conversation-list">
@@ -349,22 +414,31 @@ function App() {
 
         <div className="message-area">
           <div className="day-chip">Сегодня</div>
-          {activeChat.messages.map((message) => (
-            <article className={`message ${message.mine ? 'mine' : ''}`} key={message.id}>
-              {!message.mine && <span className="message-author">{message.from}</span>}
-              <p>{message.text}</p>
-              {message.attachment && (
-                <button className="attachment">
-                  <Image size={17} />
-                  {message.attachment}
-                </button>
-              )}
-              <span className="message-meta">
-                {message.time}
-                {message.mine && (message.status === 'read' ? <CheckCheck size={15} /> : <Check size={15} />)}
-              </span>
-            </article>
-          ))}
+          {activeChat.messages.length === 0 ? (
+            <div className="empty-chat">
+              <MessageCircle size={28} />
+              <strong>Сообщений пока нет</strong>
+              <span>Напишите первое сообщение в общий чат.</span>
+            </div>
+          ) : (
+            activeChat.messages.map((message) => (
+              <article className={`message ${message.mine ? 'mine' : ''}`} key={message.id}>
+                {!message.mine && <span className="message-author">{message.from}</span>}
+                <p>{message.text}</p>
+                {message.attachment && (
+                  <button className="attachment">
+                    <Image size={17} />
+                    {message.attachment}
+                  </button>
+                )}
+                <span className="message-meta">
+                  {message.time}
+                  {message.mine && (message.status === 'read' ? <CheckCheck size={15} /> : <Check size={15} />)}
+                </span>
+              </article>
+            ))
+          )}
+          <div ref={messageEndRef} />
         </div>
 
         <div className="quick-actions">
